@@ -12,12 +12,15 @@
 package com.ibm.uk.hursley.perfharness.mqtt;
 
 import java.util.logging.Level;
+import java.util.logging.Logger;
 
-import org.eclipse.paho.client.mqttv3.MqttCallback;
-import org.eclipse.paho.client.mqttv3.MqttClient;
-import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
-import org.eclipse.paho.client.mqttv3.MqttException;
-import org.eclipse.paho.client.mqttv3.MqttTopic;
+import org.eclipse.paho.mqttv5.client.MqttCallback;
+import org.eclipse.paho.mqttv5.client.MqttClient;
+import org.eclipse.paho.mqttv5.client.MqttConnectionOptions;
+import org.eclipse.paho.mqttv5.client.MqttTopic;
+import org.eclipse.paho.mqttv5.client.persist.MemoryPersistence;
+import org.eclipse.paho.mqttv5.common.MqttException;
+
 import com.ibm.uk.hursley.perfharness.Config;
 import com.ibm.uk.hursley.perfharness.ControlThread;
 import com.ibm.uk.hursley.perfharness.DestinationFactory;
@@ -29,12 +32,21 @@ public abstract class MqttWorkerThread extends WorkerThread {
 
 	@SuppressWarnings("unused")
 	private static final String c = com.ibm.uk.hursley.perfharness.Copyright.COPYRIGHT;
-	
+		
+	static {
+		try {
+			Logger.getLogger(MqttClient.class.getPackage().getName()).setLevel(Level.WARNING);
+			Logger.getLogger("org.eclipse.paho.mqttv5.client.internal.ClientState").setLevel(Level.WARNING);
+		} catch (Throwable t) {
+			// Ignore if logger setup fails
+		}
+	}
+
 	protected MqttClient messageConnection = null;
 	protected MqttTopic destProducer = null;
     protected MqttTopic destConsumer = null;
     
-    protected MqttConnectOptions props;
+    protected MqttConnectionOptions props;
     
     protected MessageFactory msgFactory = null;
     protected static DestinationFactory destFactory;
@@ -42,7 +54,7 @@ public abstract class MqttWorkerThread extends WorkerThread {
     protected String connid;
     protected final Integer qos = Config.parms.getInt("qos");
     protected final Boolean cleansession = Config.parms.getBoolean("cs");
-    protected final Integer maxinflight = Config.parms.getInt("if");
+    protected Integer maxinflight = 100;
     protected final Integer connectionTimeout = 600;
     //protected final Integer keepAliveInterval = Integer.MAX_VALUE;
 	
@@ -83,32 +95,63 @@ public abstract class MqttWorkerThread extends WorkerThread {
     	
 		connid = getName() + "." + Config.parms.getString("id", "");
 		
-		props = new MqttConnectOptions();
-		props.setCleanSession(cleansession);
+		// In constructor MqttWorkerThread(String name):
+		props = new MqttConnectionOptions();
+		props.setCleanStart(cleansession);
 		props.setConnectionTimeout(connectionTimeout);
-		//props.setMaxInflight(maxinflight);
+
+		try {
+			if (Config.parms.containsKey("if")) {
+				maxinflight = Config.parms.getInt("if");
+			} else if (Config.parms.containsKey("maxInFlight")) {
+				maxinflight = Config.parms.getInt("maxInFlight");
+			}
+		} catch (Exception e) {
+			maxinflight = 100;
+		}
+
+		// Set on the MQTT v5 connection options
+		props.setReceiveMaximum(maxinflight);
+
 		try {
 			int keepAliveInterval = Config.parms.getInt("ka");
 			props.setKeepAliveInterval(keepAliveInterval);
 		} catch(TypedPropertyException tpe) {
 			Log.logger.log(Level.INFO, "Using default KeepAliveInterval value");
 		}
-		
     }
     
     /**
 	 * Creates and sets the JMS connection and session variables.
 	 * @throws Exception
 	 */
-    protected void buildMQTTResources() throws Exception {
-    	
-    	destroyMQTTResources(true);
-    	
-        Log.logger.log(Level.FINE, "Making connection" );
-        messageConnection = new MqttClient(Config.parms.getString("iu"), connid, null);
-        messageConnection.connect(props);
-        Log.logger.log(Level.FINE, "Connection started {0}",messageConnection );    	
-	
+    
+	protected void buildMQTTResources() throws Exception {
+		destroyMQTTResources(true);
+		Log.logger.log(Level.FINE, "Making connection" );
+		messageConnection = new MqttClient(Config.parms.getString("iu"), connid, new MemoryPersistence());
+		messageConnection.connect(props);
+		Log.logger.log(Level.FINE, "Connection started {0}", messageConnection);    	
+	}
+
+	/**
+     * Connects, logging an MQTTCONNECT record (Level.CONFIG) with the duration and outcome.
+     */
+    private void connectTimed() throws MqttException {
+        long start = System.nanoTime();
+        String result = "OK";
+        String error = "";
+        try {
+            messageConnection.connect(props);
+        } catch (Throwable t) {
+            result = "FAIL";
+            error = " error=" + t.getClass().getSimpleName();
+            if (t instanceof MqttException) error += ":" + ((MqttException) t).getReasonCode();
+            throw t;
+        } finally {
+            Log.logger.log(Level.CONFIG, "MQTTCONNECT id=" + connid + " result=" + result
+                    + " ms=" + (System.nanoTime() - start) / 1000000 + error);
+        }
     }
     
     /**

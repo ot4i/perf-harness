@@ -1,10 +1,22 @@
+/********************************************************* {COPYRIGHT-TOP} ***
+* Licensed Materials - Property of IBM
+*
+* IBM Performance Harness for Java Message Service
+*
+* (C) Copyright IBM Corp. 2005, 2007  All Rights Reserved.
+*
+* US Government Users Restricted Rights - Use, duplication, or
+* disclosure restricted by GSA ADP Schedule Contract with IBM Corp.
+********************************************************** {COPYRIGHT-END} **/
+
 package com.ibm.uk.hursley.perfharness.mqtt;
 
 import java.util.Random;
 import java.util.logging.Level;
 
-import org.eclipse.paho.client.mqttv3.MqttMessage;
-import org.eclipse.paho.client.mqttv3.MqttTopic;
+import org.eclipse.paho.mqttv5.client.MqttTopic;
+import org.eclipse.paho.mqttv5.common.MqttMessage;
+
 import com.ibm.uk.hursley.perfharness.Config;
 import com.ibm.uk.hursley.perfharness.Log;
 import com.ibm.uk.hursley.perfharness.MultiDestinationFactory;
@@ -18,8 +30,7 @@ import com.ibm.uk.hursley.perfharness.WorkerThread;
 public class MultiPublisher extends MqttWorkerThread implements WorkerThread.Paceable {
 
 	@SuppressWarnings("unused")
-	private static final String c = com.ibm.uk.hursley.perfharness.Copyright.COPYRIGHT; // IGNORE
-																						// compile																				// warning
+	private static final String c = com.ibm.uk.hursley.perfharness.Copyright.COPYRIGHT; // IGNORE compile warning
 
 	protected MqttMessage outMessage = null;
 	
@@ -42,7 +53,7 @@ public class MultiPublisher extends MqttWorkerThread implements WorkerThread.Pac
 	protected static Random randomGenerator = new Random();
 	
 	public static void registerConfig() {
-		Config.registerSelf(Publisher.class);
+		Config.registerSelf(MultiPublisher.class);
 	}
 	
 	protected MultiPublisher(String name) {
@@ -55,6 +66,7 @@ public class MultiPublisher extends MqttWorkerThread implements WorkerThread.Pac
 		}
 	}
 	
+	@Override
 	protected void buildMQTTResources() throws Exception {
 
 		super.buildMQTTResources();
@@ -84,6 +96,7 @@ public class MultiPublisher extends MqttWorkerThread implements WorkerThread.Pac
 
 	}
 
+	@Override
 	protected void destroyMQTTResources(boolean reconnecting) {
 		if (messageConnection != null) {
 			if (!reconnecting)
@@ -93,6 +106,7 @@ public class MultiPublisher extends MqttWorkerThread implements WorkerThread.Pac
 		}
 	}
 	
+	@Override
 	public void run() {
 
 		run(this, null); // call superclass generic method telling it to pace

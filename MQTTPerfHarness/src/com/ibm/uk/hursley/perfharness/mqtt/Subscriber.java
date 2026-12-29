@@ -17,10 +17,14 @@ package com.ibm.uk.hursley.perfharness.mqtt;
 
 import java.util.logging.Level;
 
-import org.eclipse.paho.client.mqttv3.*;
+import org.eclipse.paho.mqttv5.client.IMqttToken;
+import org.eclipse.paho.mqttv5.client.MqttCallback;
+import org.eclipse.paho.mqttv5.client.MqttDisconnectResponse;
+import org.eclipse.paho.mqttv5.common.MqttException;
+import org.eclipse.paho.mqttv5.common.MqttMessage;
+import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 
 import com.ibm.uk.hursley.perfharness.Config;
-import com.ibm.uk.hursley.perfharness.ControlThread;
 import com.ibm.uk.hursley.perfharness.Log;
 import com.ibm.uk.hursley.perfharness.WorkerThread;
 
@@ -84,38 +88,51 @@ public final class Subscriber extends MqttWorkerThread
 		}
 	}
 	
-	public void run() {
-
-		run(this, this); // call superclass generic method telling it to pace
-
-	} // End public void run()
-	
 	/**
 	 * one iteration
 	 */
 	@Override
-	public void messageArrived(String topic, MqttMessage message) throws java.lang.Exception
-    {
-
+	public void messageArrived(String topic, MqttMessage message) throws Exception {
 		incIterations();
-		
 	}
 	
-	public void connectionLost(Throwable cause)
-    {
-      	handleException(cause);
-    }
+	@Override
+	public void disconnected(MqttDisconnectResponse disconnectResponse) {
+		Log.logger.log(Level.FINE, "Disconnected from broker: {0}", disconnectResponse);
+	}
   
 	@Override
-	public void deliveryComplete(IMqttDeliveryToken token)
+	public void deliveryComplete(IMqttToken token)
     {
   	
     }
+	
+	@Override
+	public void connectComplete(boolean reconnect, String serverURI) {
+		Log.logger.log(Level.FINE, "Connected to {0} (reconnect={1})", new Object[]{serverURI, reconnect});
+	}
+
+	@Override
+	public void authPacketArrived(int reasonCode, MqttProperties properties) {
+		// No-op for standard auth
+	}
+
     
     public final boolean oneIteration() throws Exception {
 	
 		// empty
 		return true;
+		
+	}
+    
+    @Override
+	public void run() {
+		run(null, this);
+	}
+
+	@Override
+	public void mqttErrorOccurred(MqttException arg0) {
+		// TODO Auto-generated method stub
 		
 	}
 	

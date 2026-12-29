@@ -13,7 +13,8 @@ package com.ibm.uk.hursley.perfharness.mqtt;
 
 import java.util.logging.Level;
 
-import org.eclipse.paho.client.mqttv3.*;
+import org.eclipse.paho.mqttv5.client.*;
+import org.eclipse.paho.mqttv5.common.*;
 
 import com.ibm.uk.hursley.perfharness.Config;
 import com.ibm.uk.hursley.perfharness.ControlThread;
@@ -84,6 +85,7 @@ public final class Publisher extends MqttWorkerThread implements
 	 * 
 	 * @see com.ibm.uk.hursley.perfharness.WorkerThread.Paceable#oneIteration()
 	 */
+	@Override
 	public final boolean oneIteration() throws Exception {
 		// Validate connection before attempting to publish
     if (messageConnection == null || !messageConnection.isConnected()) {
@@ -103,4 +105,5 @@ public final class Publisher extends MqttWorkerThread implements
         throw e; // Re-throw other exceptions
     }
 	}
+
 }
