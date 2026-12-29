@@ -1,12 +1,25 @@
+/********************************************************* {COPYRIGHT-TOP} ***
+* Licensed Materials - Property of IBM
+*
+* IBM Performance Harness for Java Message Service
+*
+* (C) Copyright IBM Corp. 2005, 2007  All Rights Reserved.
+*
+* US Government Users Restricted Rights - Use, duplication, or
+* disclosure restricted by GSA ADP Schedule Contract with IBM Corp.
+********************************************************** {COPYRIGHT-END} **/
+
 package com.ibm.uk.hursley.perfharness.mqtt;
 
 import java.util.logging.Level;
 
-import org.eclipse.paho.client.mqttv3.MqttCallback;
-import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken;
-import org.eclipse.paho.client.mqttv3.MqttException;
-import org.eclipse.paho.client.mqttv3.MqttMessage;
-import org.eclipse.paho.client.mqttv3.MqttTopic;
+import org.eclipse.paho.mqttv5.client.IMqttToken;
+import org.eclipse.paho.mqttv5.client.MqttCallback;
+import org.eclipse.paho.mqttv5.client.MqttDisconnectResponse;
+import org.eclipse.paho.mqttv5.common.MqttException;
+import org.eclipse.paho.mqttv5.common.MqttMessage;
+import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
+
 import com.ibm.uk.hursley.perfharness.Config;
 import com.ibm.uk.hursley.perfharness.Log;
 import com.ibm.uk.hursley.perfharness.WorkerThread;
@@ -19,7 +32,9 @@ import com.ibm.uk.hursley.perfharness.WorkerThread;
 public final class SubPub extends MqttWorkerThread 
 						  implements WorkerThread.Paceable, MqttCallback
 {
-	
+	@SuppressWarnings("unused")
+	private static final String c = com.ibm.uk.hursley.perfharness.Copyright.COPYRIGHT;
+
 	protected MqttMessage inMessage = null;
 	protected MqttMessage outMessage = null;
 	
@@ -31,10 +46,12 @@ public final class SubPub extends MqttWorkerThread
 		Config.registerSelf( SubPub.class );
 	} 
 	
+	@Override
 	protected void buildMQTTResources() throws Exception {
     	
 		super.buildMQTTResources();
-		//destConsumer - topic to subscribe to
+		
+		// destConsumer - topic to subscribe to
 		if (destConsumer == null) {
 			destConsumer = messageConnection.getTopic(destFactory
 					.generateDestination(getThreadNum()));
@@ -45,7 +62,7 @@ public final class SubPub extends MqttWorkerThread
 
 		messageConnection.subscribe(destConsumer.getName(), qos);
 		
-		//destProducer - topic to publish to
+		// destProducer - topic to publish to
 		if (destProducer == null ) {
 			String replyTopic = Config.parms.getString("rd");
         	destProducer = messageConnection.getTopic(replyTopic);
@@ -60,6 +77,7 @@ public final class SubPub extends MqttWorkerThread
 		
 	}
 	
+	@Override
 	protected void destroyMQTTResources(boolean reconnecting) {
     	if (messageConnection != null) {
     		if ( !reconnecting ) Log.logger.log(Level.FINE, "Closing consumer {0}",messageConnection );
@@ -74,26 +92,14 @@ public final class SubPub extends MqttWorkerThread
     	}
     }
 	
+	@Override
 	public void run() {
-
 		run(this, this); // call superclass generic method telling it to pace
-
-	} // End public void run()
-	
-	
-
-	@Override
-	public void connectionLost(Throwable cause) {
-		handleException(cause);		
-	}
-
-	@Override
-	public void deliveryComplete(IMqttDeliveryToken token) {
-				
 	}
 
 	@Override
 	public void messageArrived(String topic, MqttMessage message) throws Exception {
+		inMessage = message;
 		destProducer.publish( outMessage );
 		incIterations();
 	}
@@ -104,4 +110,28 @@ public final class SubPub extends MqttWorkerThread
 		return true;
 	}
 
+	@Override
+	public void deliveryComplete(IMqttToken token) {
+		// No-op
+	}
+
+	@Override
+	public void disconnected(MqttDisconnectResponse disconnectResponse) {
+		Log.logger.log(Level.FINE, "Disconnected from broker: {0}", disconnectResponse);
+	}
+
+	@Override
+	public void mqttErrorOccurred(MqttException exception) {
+		handleException(exception);
+	}
+
+	@Override
+	public void connectComplete(boolean reconnect, String serverURI) {
+		Log.logger.log(Level.FINE, "Connected to {0} (reconnect={1})", new Object[]{serverURI, reconnect});
+	}
+
+	@Override
+	public void authPacketArrived(int reasonCode, MqttProperties properties) {
+		// No-op
+	}
 }

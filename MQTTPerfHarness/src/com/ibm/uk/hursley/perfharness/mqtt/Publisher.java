@@ -13,7 +13,8 @@ package com.ibm.uk.hursley.perfharness.mqtt;
 
 import java.util.logging.Level;
 
-import org.eclipse.paho.client.mqttv3.*;
+import org.eclipse.paho.mqttv5.client.*;
+import org.eclipse.paho.mqttv5.common.*;
 
 import com.ibm.uk.hursley.perfharness.Config;
 import com.ibm.uk.hursley.perfharness.ControlThread;
@@ -84,23 +85,11 @@ public final class Publisher extends MqttWorkerThread implements
 	 * 
 	 * @see com.ibm.uk.hursley.perfharness.WorkerThread.Paceable#oneIteration()
 	 */
+	@Override
 	public final boolean oneIteration() throws Exception {
-		// Validate connection before attempting to publish
-    if (messageConnection == null || !messageConnection.isConnected()) {
-        Log.logger.log(Level.WARNING, "Client {0} not connected, skipping iteration", connid);
-        return false; // Skip this iteration gracefully
-    }
-    
-    try {
-        destProducer.publish(outMessage);
-        incIterations();
-        return true;
-    } catch (MqttException e) {
-        if (e.getReasonCode() == MqttException.REASON_CODE_CLIENT_NOT_CONNECTED) {
-            Log.logger.log(Level.WARNING, "Lost connection during publish for {0}", connid);
-            return false; // Allow graceful handling
-        }
-        throw e; // Re-throw other exceptions
-    }
+		destProducer.publish( outMessage );
+		incIterations();
+		return true;
 	}
+
 }
